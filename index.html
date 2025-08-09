@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Encrypted Logs Dashboard</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #121212;
+    color: #fff;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  button {
+    padding: 10px 20px;
+    background: #2196f3;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    margin: 5px;
+    border-radius: 5px;
+  }
+  button:hover {
+    background: #1976d2;
+  }
+  input, textarea {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 5px;
+    border: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  pre {
+    background: #1e1e1e;
+    padding: 10px;
+    border-radius: 5px;
+    overflow-x: auto;
+  }
+  /* Toast */
+  #toast {
+    visibility: hidden;
+    min-width: 300px;
+    background-color: #333;
+    color: #fff;
+    text-align: center;
+    border-radius: 10px;
+    padding: 16px;
+    position: fixed;
+    z-index: 1;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 17px;
+  }
+  #toast.show {
+    visibility: visible;
+    animation: fadein 0.5s, fadeout 0.5s 2.5s;
+  }
+  @keyframes fadein {
+    from { top: 0; opacity: 0; }
+    to { top: 30px; opacity: 1; }
+  }
+  @keyframes fadeout {
+    from { top: 30px; opacity: 1; }
+    to { top: 0; opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🔐 Encrypted Logs Dashboard</h1>
+
+<div>
+  <h2>Send Data</h2>
+  <textarea id="postData" rows="5" placeholder='Enter JSON data or leave blank to send random'></textarea>
+  <button onclick="sendData()">Send</button>
+</div>
+
+<div>
+  <h2>Fetch Logs</h2>
+  <input type="number" id="startLine" placeholder="Start line (default 0)" />
+  <button onclick="fetchLogs()">Fetch</button>
+</div>
+
+<h2>Output:</h2>
+<pre id="output"></pre>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+let API_KEY = "";
+
+// Toast helper
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.className = "show";
+  setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+}
+
+// Prompt API key on load
+window.onload = () => {
+  API_KEY = prompt("Enter your API key:");
+  if (!API_KEY) {
+    showToast("No API key entered! Reload page to enter it.");
+  } else {
+    showToast("API key set.");
+  }
+};
+
+// Send data (POST)
+async function sendData() {
+  if (!API_KEY) return showToast("API key missing!");
+  
+  let payload;
+  const raw = document.getElementById("postData").value.trim();
+  if (raw) {
+    try {
+      payload = JSON.parse(raw);
+    } catch (e) {
+      return showToast("Invalid JSON format.");
+    }
+  } else {
+    payload = { random: Math.random(), timestamp: Date.now() };
+  }
+
+  try {
+    const res = await fetch("http://127.0.0.1:5050/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-KEY": API_KEY
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    showToast("Data sent successfully!");
+  } catch (err) {
+    console.error(err);
+    showToast("Error sending data.");
+  }
+}
+
+// Fetch logs (GET)
+async function fetchLogs() {
+  if (!API_KEY) return showToast("API key missing!");
+  
+  const startLine = document.getElementById("startLine").value || 0;
+
+  try {
+    const res = await fetch(`http://127.0.0.1:5050/data?start=${startLine}`, {
+      headers: { "X-API-KEY": API_KEY }
+    });
+    const data = await res.json();
+    document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    showToast(`Fetched logs from line ${startLine}`);
+  } catch (err) {
+    console.error(err);
+    showToast("Error fetching logs.");
+  }
+}
+</script>
+
+</body>
+</html>
